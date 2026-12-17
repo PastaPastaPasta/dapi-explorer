@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import DAPIClient from '@dashevo/dapi-client';
+import loadDppModule from '@dashevo/wasm-dpp';
 import { evonodeAddresses, discoverEvonodes } from '../src/lib/discovery.ts';
 import { DiscoveringAddressProvider } from '../src/lib/addressProvider.ts';
 import { networks, type NetworkType } from '../src/lib/networks.ts';
@@ -15,6 +16,9 @@ test('keeps only enabled evonodes that pass the version check', () => {
   ]);
   assert.deepEqual(found, ['1.2.3.4:443', '5.6.7.8:1443']);
 });
+
+const dpnsContractId = 'GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec';
+const loadDpp = ((loadDppModule as unknown as { default?: typeof loadDppModule }).default ?? loadDppModule) as typeof loadDppModule;
 
 const empty = new Uint8Array([0, 0, 0, 0, 0]);
 
@@ -61,6 +65,27 @@ for (const network of Object.keys(networks) as NetworkType[]) {
       assert.equal(core.chain.name, network === 'mainnet' ? 'main' : 'test');
       const platform = (await client.platform.getStatus()) as unknown as { chain: { latestBlockHeight: bigint } };
       assert.ok(platform.chain.latestBlockHeight > 0n);
+    } finally {
+      await client.disconnect();
+    }
+  });
+
+  test(`${network}: the bundled protocol decodes the live DPNS contract`, async () => {
+    const client = new DAPIClient({
+      network,
+      dapiAddressProvider: new DiscoveringAddressProvider(network),
+      timeout: 15000,
+      retries: 3,
+    });
+    try {
+      const dpp = await loadDpp();
+      const protocol = new dpp.DashPlatformProtocol(
+        { generate: () => crypto.getRandomValues(new Uint8Array(32)) },
+        dpp.getLatestProtocolVersion(),
+      );
+      const response = await client.platform.getDataContract(dpp.Identifier.from(dpnsContractId).toBuffer());
+      const contract = await protocol.dataContract.createFromBuffer(response.getDataContract(), { skipValidation: true });
+      assert.equal(contract.getId().toString(), dpnsContractId);
     } finally {
       await client.disconnect();
     }
