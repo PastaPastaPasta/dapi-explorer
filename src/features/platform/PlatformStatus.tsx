@@ -1,3 +1,4 @@
+import packageJson from "@dashevo/dapi-client/package.json" with { type: "json" };
 import { BalanceStat } from "../../components/BalanceStat";
 import { JsonView } from "../../components/JsonView";
 import { useNetworkStore } from "../../store/network";
@@ -113,7 +114,7 @@ export function PlatformStatus() {
             <dl className="node-facts mt-3">
               <div>
                 <dt>Client</dt>
-                <dd>dapi-client 5.0.3</dd>
+                <dd>dapi-client {packageJson.version}</dd>
               </div>
               <div>
                 <dt>DAPI</dt>
